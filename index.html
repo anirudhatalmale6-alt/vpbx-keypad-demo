@@ -98,7 +98,7 @@
       </div>
       <div class="opts">
         <label><input type="checkbox" id="voiceOn" checked> Read aloud (browser voice)</label>
-        <label><input type="checkbox" id="muteCodes" checked> Mute remove codes (default; key 9 switches)</label>
+        <label><input type="checkbox" id="muteCodes" checked> Mute remove codes (default; key 5 switches)</label>
         <label>Speed <input type="range" id="rate" min="0.8" max="2" step="0.1" value="1.2"> <span id="rateV">1.2x</span></label>
       </div>
     </div>
@@ -109,8 +109,8 @@
         <li><b>2</b>: Select the order being read → <code>xmt select [code]</code></li>
         <li><b>3</b>: Fast-forward to the next order</li>
         <li><b>4</b>: Remove the order being read → <code>xmt [code]</code></li>
-        <li><b>5</b>: Repeat this order complete, with its remove code</li>
-        <li><b>9</b>: Remove codes on/off for the rest of the call</li>
+        <li><b>5</b>: Remove codes on/off for the rest of the call</li>
+        <li><b>9</b>: Company directory (leaves the list)</li>
       </ul>
       <p class="note">Your computer keyboard works too (number keys).</p>
     </div>
@@ -282,8 +282,8 @@ function status(s){ $("status").textContent=s; }
 function confirm(msg, then){ stopSpeech(); say(msg, then); }
 
 /* ---------- key handling ---------- */
-const KEYMAP={"1":"rewind","2":"select","3":"advance","4":"remove","5":"full","9":"codes"};   // Renee's keys
-const ACT={"1":"Rewind","2":"Select","3":"Fast fwd","4":"Remove","5":"With code","9":"Codes on/off"};
+const KEYMAP={"1":"rewind","2":"select","3":"advance","4":"remove","5":"codes"};   // Renee's keys
+const ACT={"1":"Rewind","2":"Select","3":"Fast fwd","4":"Remove","5":"Codes on/off","9":"Directory"};
 function press(d){
   const btn=document.querySelector('.k[data-d="'+d+'"]'); if(btn){btn.classList.add("flash");setTimeout(()=>btn.classList.remove("flash"),150);}
   if(phase==="idle"){ status("Press Call first"); return; }
