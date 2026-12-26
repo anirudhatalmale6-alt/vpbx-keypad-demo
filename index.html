@@ -104,12 +104,10 @@
     <div class="card" style="margin-top:16px">
       <h2>Keys (easy to change)</h2>
       <ul class="legend">
-        <li><b>7</b>: Remove the order being read → <code>xmt [code]</code></li>
-        <li><b>8</b>: Remove Previous (the order just before) → <code>xmt [code]</code></li>
-        <li><b>9</b>: Select the order being read → <code>xmt select [code]</code></li>
-        <li><b>6</b>: Advance to the next order</li>
-        <li><b>4</b>: Rewind to the previous order</li>
-        <li><b>5</b>: Repeat the current order</li>
+        <li><b>1</b>: Rewind to the previous order</li>
+        <li><b>2</b>: Select the order being read → <code>xmt select [code]</code></li>
+        <li><b>3</b>: Fast-forward to the next order</li>
+        <li><b>4</b>: Remove the order being read → <code>xmt [code]</code></li>
       </ul>
       <p class="note">Your computer keyboard works too (number keys).</p>
     </div>
@@ -137,7 +135,7 @@
       <div class="sheet">
         <table>
           <thead><tr><th></th><th>A: Entry</th><th>B: Time</th><th>C: Order</th></tr></thead>
-          <tbody id="rows"><tr class="empty"><td class="rn">1</td><td colspan="3">Rows appear here when you press 7, 8 or 9</td></tr></tbody>
+          <tbody id="rows"><tr class="empty"><td class="rn">1</td><td colspan="3">Rows appear here when you press 4 (Remove) or 2 (Select)</td></tr></tbody>
         </table>
         <div class="tabbar"><span>Orders</span><span class="on">Enter</span><span>Log</span></div>
       </div>
@@ -264,7 +262,7 @@ function playOutro(){
   phase="outro"; cur=G.blobs.length; highlight();
   status("On call: closing"); $("now").textContent="Closing";
   log("Reply: closing text", pivotReply(G.outro||"End of list"));
-  say((G.outro||"")+" End of list.", ()=>{ phase="done"; status("Greeting finished. Hang up or press 4 to go back"); $("now").textContent=""; });
+  say((G.outro||"")+" End of list.", ()=>{ phase="done"; status("Greeting finished. Hang up or press 1 to go back"); $("now").textContent=""; });
 }
 function hangUp(){
   stopSpeech(); phase="idle"; cur=-1; highlight();
@@ -275,34 +273,35 @@ function status(s){ $("status").textContent=s; }
 function confirm(msg, then){ stopSpeech(); say(msg, then); }
 
 /* ---------- key handling ---------- */
-const ACT={"7":"Remove","8":"Remove prev","9":"Select","6":"Advance","4":"Rewind","5":"Repeat"};
+const KEYMAP={"1":"rewind","2":"select","3":"advance","4":"remove"};   // Renee's keys
+const ACT={"1":"Rewind","2":"Select","3":"Fast fwd","4":"Remove"};
 function press(d){
   const btn=document.querySelector('.k[data-d="'+d+'"]'); if(btn){btn.classList.add("flash");setTimeout(()=>btn.classList.remove("flash"),150);}
   if(phase==="idle"){ status("Press Call first"); return; }
   log('Caller pressed "'+d+'" → Pivot posts {"Digits":{"key":"'+d+'"}}');
   const onBlob = phase==="blob";
   const afterIdx = phase==="outro"||phase==="done" ? G.blobs.length : (phase==="intro" ? -1 : cur);
-  switch(d){
-    case "7": { if(!onBlob) return confirm("No order is being read right now.", resume);
+  switch(KEYMAP[d]){
+    case "remove": { if(!onBlob) return confirm("No order is being read right now.", resume);
       const b=G.blobs[cur]; b.state="removed"; addRow("xmt "+b.code, b.num); renderGreeting();
       return confirm("Order "+b.num+" removed.", ()=>playBlob(nextLive(cur+1))); }
-    case "8": { const p=prevLive(afterIdx-1);
+    case "removePrev": { const p=prevLive(afterIdx-1);
       if(p<0) return confirm("There is no previous order to remove.", resume);
       const b=G.blobs[p]; b.state="removed"; addRow("xmt "+b.code, b.num); renderGreeting();
       return confirm("Previous order, order "+b.num+", removed.", resume); }
-    case "9": { if(!onBlob) return confirm("No order is being read right now.", resume);
+    case "select": { if(!onBlob) return confirm("No order is being read right now.", resume);
       const b=G.blobs[cur]; b.state="selected"; addRow("xmt select "+b.code, b.num); renderGreeting();
       return confirm("Order "+b.num+" selected.", ()=>playBlob(nextLive(cur+1))); }
-    case "6": { stopSpeech(); const n=nextLive(afterIdx+1);
+    case "advance": { stopSpeech(); const n=nextLive(afterIdx+1);
       log("Advance → skip the rest of this order, jump to "+(n<0?"closing":"order "+G.blobs[n].num));
       G.blobs.forEach((b,i)=>{const el=$("blob"+i); if(el) el.classList.toggle("skipped", i>afterIdx && i<(n<0?G.blobs.length:n));});
       setTimeout(()=>G.blobs.forEach((b,i)=>{const el=$("blob"+i); if(el) el.classList.remove("skipped");}),900);
       return playBlob(n); }
-    case "4": { stopSpeech(); const p=prevLive(afterIdx-1);
+    case "rewind": { stopSpeech(); const p=prevLive(afterIdx-1);
       const target = p<0 ? nextLive(0) : p;
       log("Rewind → start again from "+(target<0?"the beginning":"order "+G.blobs[target].num));
       return playBlob(target); }
-    case "5": { stopSpeech(); return onBlob ? playBlob(cur) : resume(); }
+    case "repeat": { stopSpeech(); return onBlob ? playBlob(cur) : resume(); }
     default: return confirm("That key is not used.", resume);
   }
 }
@@ -310,7 +309,7 @@ function resume(){
   if(phase==="blob") return playBlob(cur);
   if(phase==="intro") return playBlob(nextLive(0));
   if(phase==="outro") return playOutro();
-  status("Greeting finished. Hang up or press 4 to go back");
+  status("Greeting finished. Hang up or press 1 to go back");
 }
 
 /* ---------- sheet ---------- */
