@@ -98,6 +98,7 @@
       </div>
       <div class="opts">
         <label><input type="checkbox" id="voiceOn" checked> Read aloud (browser voice)</label>
+        <label><input type="checkbox" id="muteCodes"> Don't read the remove codes aloud</label>
         <label>Speed <input type="range" id="rate" min="0.8" max="2" step="0.1" value="1.2"> <span id="rateV">1.2x</span></label>
       </div>
     </div>
@@ -177,7 +178,11 @@ function parseGreeting(text){
   const outro=text.slice(last).trim();
   return {intro, blobs, outro};
 }
-const spoken = t => t.replace(/[\[\]]/g,"").replace(/\s+/g," ").trim();   // what the voice reads
+const spoken = t => {                                                     // what the voice reads
+  if(document.getElementById("muteCodes") && document.getElementById("muteCodes").checked)
+    t=t.replace(/Remove Code:\s*\[[^\]]*\]\s*/gi,"").replace(/Remove code for filter:\s*\S+/gi,"");
+  return t.replace(/[\[\]]/g,"").replace(/\s+/g," ").trim();
+};
 
 /* ---------- state ---------- */
 let G=parseGreeting(SAMPLE), cur=-1, phase="idle", gen=0, timer=null, rowN=0, lastRead=-1;
@@ -254,7 +259,7 @@ function playBlob(i){
   phase="blob"; cur=i; lastRead=i; highlight();
   const b=G.blobs[i];
   status("On call: order "+b.num+" of "+G.blobs.length); $("now").textContent="Reading order "+b.num+"  [ "+b.code+" ]";
-  log("Reply: blob "+(i+1)+" (code "+b.code+")", pivotReply(b.text));
+  log("Reply: blob "+(i+1)+" (code "+b.code+")", pivotReply(spoken(b.text)));
   $("blob"+i).scrollIntoView({block:"nearest",behavior:"smooth"});
   say(b.text, ()=>playBlob(nextLive(i+1)));
 }
