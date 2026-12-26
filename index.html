@@ -142,10 +142,11 @@
       </div>
       <details>
         <summary>Also write to a real Google Sheet (optional)</summary>
-        <p class="note">In your Sheet, open Extensions → Apps Script, paste the script below, set a secret word, then Deploy → Web app (access: Anyone). Paste the web app URL and the same secret here. Requests without the right secret are rejected.</p>
+        <p class="note">In your Sheet, open Extensions → Apps Script, replace everything with the script below, set a secret word, then Deploy → New deployment → Web app (Execute as: Me, access: Anyone). Already deployed? Use Deploy → Manage deployments → edit → Version: New version → Deploy (the URL stays the same). Paste the web app URL and the same secret here. Requests without the right secret are rejected.</p>
 <pre class="code" id="gs"></pre>
         <label class="note">Web app URL<input type="text" id="gsUrl" placeholder="https://script.google.com/macros/s/.../exec"></label>
         <label class="note">Secret<input type="password" id="gsKey" placeholder="same secret as in the script"></label>
+        <div style="margin-top:8px"><button class="btn" id="gsTest">Send a test row</button></div>
         <p class="note" id="gsState">Not connected: rows only show on this page.</p>
       </details>
     </div>
@@ -328,23 +329,49 @@ function addRow(entry, orderNum){
   log('Server → Google Sheet "Enter": append "'+entry+'"');
   sendToRealSheet(entry, orderNum);
 }
-function sendToRealSheet(entry, orderNum){
+function sendToRealSheet(entry, orderNum, isTest){
   const url=$("gsUrl").value.trim(), key=$("gsKey").value;
-  if(!url) return;
-  fetch(url,{method:"POST",mode:"no-cors",headers:{"Content-Type":"text/plain"},
-    body:JSON.stringify({secret:key, entry, order:orderNum})})
-    .then(()=>{$("gsState").textContent="Sent to your Google Sheet: "+entry;})
-    .catch(e=>{$("gsState").textContent="Could not reach the web app URL: "+e;});
+  if(!url){ if(isTest) $("gsState").textContent="Paste the Web app URL first."; return; }
+  if(!/^https:\/\/script\.google\.com\/macros\/s\/[^/]+\/exec\b/.test(url)){
+    $("gsState").textContent="That URL doesn't look right. It should start with https://script.google.com/macros/s/ and end with /exec (not /dev).";
+    return;
+  }
+  const cb="gsCb"+Date.now(); let done=false;
+  const s=document.createElement("script");
+  const fail=msg=>{ if(done) return; done=true; cleanup(); $("gsState").innerHTML=msg; };
+  const cleanup=()=>{ delete window[cb]; s.remove(); clearTimeout(t); };
+  window[cb]=r=>{ done=true; cleanup();
+    $("gsState").textContent = r && r.ok ? "✔ Your Sheet says: "+r.msg+(entry?' ("'+entry+'")':"")
+                                         : "✖ Your Sheet says: "+(r&&r.msg||"error"); };
+  s.onerror=()=>fail("✖ Could not reach your script. Check: (1) Deploy → Manage deployments → edit: <b>Who has access = Anyone</b>, Execute as = Me; (2) you pasted the <b>new</b> script below and deployed a <b>New version</b>.");
+  const t=setTimeout(()=>fail("✖ No answer from your script after 10 seconds. Same checks: access = Anyone, new script deployed as a New version."),10000);
+  s.src=url+"?callback="+cb+"&secret="+encodeURIComponent(key)+"&entry="+encodeURIComponent(entry||"")+"&order="+encodeURIComponent(orderNum||"");
+  document.body.appendChild(s);
+  $("gsState").textContent="Sending…";
 }
+$("gsTest").onclick=()=>sendToRealSheet("xmt TEST","test",true);
 $("gs").textContent=`const SECRET = 'change-me';   // same word you type on the demo page
+const SHEET_ID = '';           // leave empty if you opened this from the Sheet (Extensions → Apps Script)
 
-function doPost(e) {
-  const d = JSON.parse(e.postData.contents);
-  if (d.secret !== SECRET) return ContentService.createTextOutput('denied');
-  const sh = SpreadsheetApp.getActive().getSheetByName('Enter')
-          || SpreadsheetApp.getActive().insertSheet('Enter');
-  sh.appendRow([d.entry, new Date(), d.order]);
-  return ContentService.createTextOutput('ok');
+function doGet(e)  { return handle_(e.parameter, e.parameter.callback); }
+function doPost(e) { return handle_(JSON.parse(e.postData.contents)); }
+
+function handle_(d, cb) {
+  let r;
+  try {
+    if (d.secret !== SECRET) r = {ok:false, msg:'Wrong secret word'};
+    else if (!d.entry) r = {ok:true, msg:'Script is running'};
+    else {
+      const ss = SHEET_ID ? SpreadsheetApp.openById(SHEET_ID) : SpreadsheetApp.getActive();
+      const sh = ss.getSheetByName('Enter') || ss.insertSheet('Enter');
+      sh.appendRow([d.entry, new Date(), d.order]);
+      r = {ok:true, msg:'Row added to the Enter tab'};
+    }
+  } catch (err) { r = {ok:false, msg:String(err)}; }
+  const out = JSON.stringify(r);
+  if (cb && /^[\\w]+$/.test(cb))
+    return ContentService.createTextOutput(cb + '(' + out + ')').setMimeType(ContentService.MimeType.JAVASCRIPT);
+  return ContentService.createTextOutput(out).setMimeType(ContentService.MimeType.JSON);
 }`;
 
 /* ---------- keypad ---------- */
